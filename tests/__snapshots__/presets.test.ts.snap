@@ -1,0 +1,166 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`optimizer presets > prints big_program 1`] = `
+"int a, b, result, exit;
+
+void main() {
+  int T_aeq0, T_aeq0andbeq0, T_aeq0orbeq0, T_aeqb, T_agtb, T_alt0, T_amodb, T_beq0, T_blt0, T_bmoda, T_exiteq0, T_ma, T_mb, temp;
+  exit = 0;
+  T_alt0 = a < 0;
+  if (T_alt0) {
+    T_ma = -a;
+    a = T_ma;
+  }
+  T_blt0 = b < 0;
+  if (T_blt0) {
+    T_mb = -b;
+    b = T_mb;
+  }
+  T_aeq0orbeq0 = a == 0 || b == 0;
+  if (T_aeq0orbeq0) {
+    T_aeq0andbeq0 = a == 0 && b == 0;
+    if (T_aeq0andbeq0) {
+      exit = 1;
+    } else {
+      T_aeq0 = a == 0;
+      if (T_aeq0) {
+        exit = 1;
+      } else {
+        exit = 1;
+      }
+    }
+  }
+  T_exiteq0 = exit == 0;
+  if (T_exiteq0) {
+    while (1) {
+      T_aeqb = a == b;
+      if (T_aeqb) {
+        exit = 1;
+      }
+      T_agtb = a > b;
+      if (T_agtb) {
+        T_beq0 = b == 0;
+        if (T_beq0) {
+          exit = 1;
+        } else {
+          T_amodb = a % b;
+          a = T_amodb;
+        }
+      } else {
+        T_aeq0 = a == 0;
+        if (T_aeq0) {
+          exit = 1;
+        } else {
+          T_bmoda = b % a;
+          b = T_bmoda;
+        }
+      }
+      T_exiteq0 = exit == 0;
+      if (!T_exiteq0) {
+        break;
+      }
+      T_aeqb = a == b;
+      if (T_aeqb) {
+        temp = a;
+        a = b;
+        b = temp;
+      }
+    }
+  }
+  T_aeq0 = a == 0;
+  if (T_aeq0) {
+    result = b;
+  } else {
+    result = a;
+  }
+}"
+`;
+
+exports[`optimizer presets > prints inline 1`] = `
+"int M[];
+int ret, v1, v2;
+
+void max() {
+  if (v1 > v2) {
+    ret = v1;
+  } else {
+    ret = v2;
+  }
+}
+
+void main() {
+  v1 = 3;
+  v2 = 5;
+  if (v1 > v2) {
+    ret = v1;
+  } else {
+    ret = v2;
+  }
+  M[17] = ret;
+  ret = 0;
+}"
+`;
+
+exports[`optimizer presets > prints interval_analysis 1`] = `
+"int M[];
+int A;
+
+void main() {
+  int A1, i;
+  i = 0;
+  while (i < 5) {
+    A1 = A + i;
+    M[A1] = i;
+    i = i + 1;
+  }
+}"
+`;
+
+exports[`optimizer presets > prints tail_recursive 1`] = `
+"int M[];
+int curr, i, ret;
+
+void fact() {
+  while (i != 0) {
+    curr = curr * i;
+    i = i - 1;
+  }
+  ret = curr;
+}
+
+void main() {
+  curr = 1;
+  i = 5;
+  fact();
+  M[17] = ret;
+  ret = 0;
+}"
+`;
+
+exports[`optimizer presets > prints very_busy_loop_invariant 1`] = `
+"int M[];
+int A, A1, b, y, i, n;
+
+void main() {
+  int T_Api, T_bp3, T_iltn, T_ip1;
+  i = 0;
+  T_iltn = i < n;
+  if (T_iltn) {
+    T_Api = A + i;
+    T_bp3 = b + 3;
+    T_ip1 = i + 1;
+    while (1) {
+      y = T_bp3;
+      A1 = T_Api;
+      M[A1] = y;
+      i = T_ip1;
+      T_iltn = i < n;
+      if (!T_iltn) {
+        break;
+      }
+      T_Api = A + i;
+      T_ip1 = i + 1;
+    }
+  }
+}"
+`;
