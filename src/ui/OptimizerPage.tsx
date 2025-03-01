@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SourceError } from "../lexer";
 import type { StateLine } from "../optimizer/analyses";
-import { ANALYSES, FRONT, TRANSFORMS as TEXTS } from "../optimizer/explain";
-import type { CFG, Node } from "../optimizer/ir";
+import { ANALYSES, FRONT, TRANSFORMS as TEXTS, type Explanation } from "../optimizer/explain";
+import type { Node } from "../optimizer/ir";
 import { edgeLabel, runPipeline, type PipelineRun, type Stage } from "../optimizer/pipeline";
 import { OPTIMIZER_PRESETS } from "../optimizer/presets";
 import type { SolverStep } from "../optimizer/solver";
@@ -13,10 +13,9 @@ import { Graph, wrap, type GraphEdge, type GraphLine, type GraphNode } from "./G
 import { useArrows, useDebounced, usePlayer } from "./hooks";
 import { Tree } from "./Tree";
 
-type Tab = { title: string; sub: string } & ({ kind: "tree" } | { kind: "result" } | { kind: "stage"; stage: Stage });
+type Tab = { title: string; sub: string; text: Explanation } & ({ kind: "tree" } | { kind: "result" } | { kind: "stage"; stage: Stage });
 type AnalysisStage = Extract<Stage, { kind: "analysis" }>;
 
-const count = (cfg: CFG) => `${cfg.nodes().length} nodes, ${cfg.edges.length} edges`;
 const OPERATION = { join: "Join ⊔", widen: "Widening ∇", narrow: "Narrowing Δ", refine: "Refine" } as const;
 
 export function OptimizerPage() {
@@ -42,13 +41,14 @@ export function OptimizerPage() {
   const shown = run ?? last.current;
 
   const tabs = useMemo((): Tab[] => shown ? [
-    { kind: "tree", title: "Syntax tree", sub: "from the source" },
+    { kind: "tree", title: "Syntax tree", sub: "Input", text: FRONT.tree },
     ...shown.stages.map((stage): Tab => ({
       kind: "stage", stage,
-      title: stage.kind === "cfg" ? "Control-flow graph" : stage.kind === "analysis" ? stage.analysis.title : `${stage.transform.name} ${stage.transform.title}`,
-      sub: stage.kind === "analysis" ? `${stage.solution.steps.length} steps${stage.round > 1 ? `, round ${stage.round}` : ""}` : count(stage.cfg),
+      ...(stage.kind === "cfg" ? { title: "Control-flow graph", sub: "Input", text: FRONT.cfg }
+        : stage.kind === "analysis" ? { title: stage.analysis.title, sub: `Analysis for ${stage.for.name}${stage.round > 1 ? `, round ${stage.round}` : ""}`, text: ANALYSES[stage.analysis.id]! }
+        : { title: stage.transform.title, sub: `Transformation ${stage.transform.name}`, text: TEXTS[stage.transform.id]! }),
     })),
-    { kind: "result", title: "Result", sub: "C again" },
+    { kind: "result", title: "Result", sub: "Output", text: FRONT.result },
   ] : [], [shown]);
   const at = Math.min(tab, tabs.length - 1);
   const current = tabs[at];
@@ -71,6 +71,7 @@ export function OptimizerPage() {
     const b = box?.children[at] as HTMLElement | undefined;
     if (box && b && (b.offsetLeft < box.scrollLeft || b.offsetLeft + b.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = b.offsetLeft - 40;
   }, [at]);
+  const [editing, setEditing] = useState(false);
   const changed = source !== preset.source || pipeline.join() !== preset.pipeline.join();
 
   return (
@@ -84,23 +85,38 @@ export function OptimizerPage() {
         <p>{preset.about}</p>
         {changed && <button onClick={() => choose(preset.id)}>Reset example</button>}
       </div>
-      <PipelineEditor value={pipeline} onChange={(p) => { setPipeline(p); setStep(null); }} />
-      <div className="strip" ref={strip} role="tablist" aria-label="Phases">
-        {tabs.map((t, i) => (
-          <button key={i} role="tab" aria-selected={i === at} className={t.kind === "stage" ? t.stage.kind : t.kind} onClick={() => open(i)}>
-            {t.title}<small>{t.sub}</small>
-          </button>
-        ))}
-      </div>
+      <section className="phases">
+        <div className="phaseshead">
+          <h2>Pipeline</h2><p className="mut">Click a phase to look inside.</p>
+          <button className="quiet" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit pipeline"}</button>
+        </div>
+        {editing && <PipelineEditor value={pipeline} onChange={(p) => { setPipeline(p); setStep(null); }} />}
+        <div className="strip" ref={strip} role="tablist" aria-label="Phases">
+          {tabs.map((t, i) => (
+            <button key={i} role="tab" aria-selected={i === at} className={t.kind === "stage" ? t.stage.kind : undefined} onClick={() => open(i)}>
+              <small>{t.sub}</small>{t.title}
+            </button>
+          ))}
+        </div>
+      </section>
       {error && <p className="error" role="alert">{error instanceof SourceError && error.line ? `Line ${error.line}: ` : ""}{error.message}</p>}
+      {current && (
+        <div className="phase">
+          <div><h2>{current.title}</h2><p>{current.text.what}</p></div>
+          <div className="phasenav">
+            <button onClick={() => open(at - 1)} disabled={at === 0}>← Previous</button>
+            <button className="primary" onClick={() => open(at + 1)} disabled={at === tabs.length - 1}>{at === tabs.length - 1 ? "Last phase" : `Next: ${tabs[at + 1]!.title} →`}</button>
+          </div>
+        </div>
+      )}
       <div className="cols opt">
         <section className="source">
           <h2>Source</h2>
           <Editor value={source} language="c" label="C source" onChange={setSource} active={hover ? [hover] : []} error={error instanceof SourceError ? error.line : 0} />
         </section>
-        {current?.kind === "tree" && <><section className="stage"><h2>Syntax tree</h2><Tree root={shown!.tree} onLine={setHover} /></section><aside><Explain text={FRONT.tree} /></aside></>}
+        {current?.kind === "tree" && <><section className="stage"><Tree root={shown!.tree} onLine={setHover} /></section><aside><Explain text={FRONT.tree} /></aside></>}
         {current?.kind === "result" && (
-          <><section className="stage"><h2>Optimized program</h2><Listing code={shown!.code} /></section>
+          <><section className="stage"><Listing code={shown!.code} /></section>
           <aside><Explain text={FRONT.result} /></aside></>
         )}
         {current?.kind === "stage" && (current.stage.kind === "analysis"
@@ -148,7 +164,7 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
   const k = Math.min(step ?? end, end);
   const [selected, setSelected] = useState<string | null>(null);
   const [follow, setFollow] = useState(false);
-  const [hide, setHide] = useState(false);
+  const [all, setAll] = useState(false);
   const now: SolverStep | undefined = follow && k > 0 ? steps[k - 1] : undefined;
   const go = (to: number) => {
     setSelected(null);
@@ -165,7 +181,7 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
     for (const s of steps.slice(0, k)) m.set(s.node, s.after);
     return m;
   }, [initial, steps, k]);
-  const text = (s: unknown): string[] => problem.show(s).filter((l) => !hide || !l.trivial).flatMap((l) => wrap(lineOf(l)));
+  const text = (s: unknown): string[] => problem.show(s).filter((l) => all || !l.trivial).flatMap((l) => wrap(lineOf(l)));
   const reserve = useMemo(() => {
     const size = new Map<Node, { chars: number; lines: number }>();
     const add = (n: Node, s: unknown) => {
@@ -176,7 +192,7 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
     for (const [n, s] of initial) add(n, s);
     for (const s of steps) if (s.changed) add(s.node, s.after);
     return size;
-  }, [steps, initial, hide]);
+  }, [steps, initial, all]);
 
   const before = now?.changed ? new Set(text(now.before)) : null;
   const graphNodes = nodes.map((n): GraphNode => ({
@@ -190,26 +206,29 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
 
   const focus = nodes.find((n) => n.name === selected) ?? now?.node;
   const visits = focus ? steps.slice(0, k).filter((s) => s.node === focus && (s.changed || s === now)) : [];
-  const show = (s: unknown) => problem.show(s).map(lineOf).join(", ");
+  const show = (s: unknown) => {
+    const lines = problem.show(s);
+    const known = lines.filter((l) => all || !l.trivial);
+    return (known.length ? known : lines).map(lineOf).join(", ");
+  };
   const constraints = (n: Node) => (forward ? cfg.in(n) : cfg.out(n)).map((e) => problem.constraint(e, `${analysis.symbol}[${(forward ? e.src : e.dst).name}]`));
 
   return (
     <>
       <section className="stage">
-        <h2>{analysis.title} <span className="mut">for {stage.for.name}</span></h2>
         <div className="controls">
           <button onClick={() => go(k - 1)} disabled={k === 0}>Back</button>
-          <button onClick={() => go(k + 1)} disabled={k === end}>Step</button>
-          <button onClick={() => { if (k === end) go(0); play(!playing); }}>{playing ? "Pause" : "Play"}</button>
+          <button className="primary" onClick={() => go(k + 1)} disabled={k === end}>Step</button>
+          <button onClick={() => { if (k === end) go(0); play(!playing); }}>{playing ? "Pause" : k === end ? "Replay" : "Play"}</button>
           <input type="range" min={0} max={end} value={k} aria-label="Solver step" onChange={(e) => go(Number(e.target.value))} />
           <span className="m">{k} / {end}</span>
-          <label className="check"><input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Hide entries without information</label>
+          <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show unknown values</label>
         </div>
         <Graph nodes={graphNodes} edges={graphEdges} label={analysis.title} active={now?.node.name} selected={selected} onSelect={setSelected}
           onHoverEdge={(id) => onLine(id ? cfg.edges[Number(id.slice(1))]!.line : 0)} />
       </section>
       <aside aria-live="polite">
-        {focus && now && !selected && <StepDetails step={now} show={show} symbol={analysis.symbol} />}
+        {focus && now && !selected && <StepDetails step={now} last={k === end} show={show} symbol={analysis.symbol} />}
         {focus && selected && (
           <>
             <h2 className="m">{focus.name}</h2>
@@ -221,8 +240,8 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
             {constraints(focus).length > 0 && <><h3>Constraints</h3><div className="equations m">{constraints(focus).map((c, i) => <div key={i}>{analysis.symbol}[{focus.name}] {analysis.order} {c}</div>)}</div></>}
           </>
         )}
-        {!focus && <p>{k === 0 ? "Every point starts at the most optimistic value. Step to see how the constraints correct it." : "This is the finished solution. Step back, press Play from the start, or select a node to see how its value came about."}</p>}
-        <Explain text={ANALYSES[analysis.id]!} />
+        {!focus && <p>{k === 0 ? "Every point starts at the most optimistic value. Step to see how the constraints correct it." : "This is the finished solution. Step back, press Replay, or select a node to see how its value came about."}</p>}
+        {focus ? <details><summary>About this analysis</summary><Explain text={ANALYSES[analysis.id]!} /></details> : <Explain text={ANALYSES[analysis.id]!} />}
         <details><summary>All constraints</summary>
           <div className="equations m">{nodes.flatMap((n) => constraints(n).map((c, i) => <div key={`${n.name}${i}`}>{analysis.symbol}[{n.name}] {analysis.order} {c}</div>))}</div>
         </details>
@@ -231,7 +250,7 @@ function AnalysisView({ stage, step, onStep, onLine }: { stage: AnalysisStage; s
   );
 }
 
-function StepDetails({ step, show, symbol }: { step: SolverStep; show(s: unknown): string; symbol: string }) {
+function StepDetails({ step, last, show, symbol }: { step: SolverStep; last: boolean; show(s: unknown): string; symbol: string }) {
   return (
     <div className="step">
       <h2 className="m">{step.node.name}</h2>
@@ -240,7 +259,7 @@ function StepDetails({ step, show, symbol }: { step: SolverStep; show(s: unknown
         <div><dt>Before</dt><dd className="m">{show(step.before)}</dd></div>
         <div><dt>{OPERATION[step.op]}{step.changed ? "" : ": nothing changes"}</dt><dd className={`m big ${step.changed ? "hot" : ""}`}>{show(step.after)}</dd></div>
         <div><dt>Still to check{step.changed ? ` (everything that depends on ${symbol}[${step.node.name}] is back in)` : ""}</dt>
-          <dd className="chips">{step.worklist.length ? step.worklist.map((n) => <span key={n.name}>{n.name}</span>) : "nothing, this phase is finished"}</dd></div>
+          <dd className="chips">{step.worklist.length ? step.worklist.map((n) => <span key={n.name}>{n.name}</span>) : last ? "nothing, the solution is final" : "nothing, the next pass starts"}</dd></div>
       </dl>
     </div>
   );
@@ -256,7 +275,6 @@ function GraphView({ stage, onLine }: { stage: Exclude<Stage, { kind: "analysis"
   return (
     <>
       <section className="stage">
-        <h2>{title}</h2>
         <Graph nodes={nodes} edges={edges} label={title} onHoverEdge={(id) => onLine(id ? cfg.edges[Number(id.slice(1))]!.line : 0)} />
       </section>
       <aside>

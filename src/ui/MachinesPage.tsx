@@ -105,15 +105,16 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
     <>
       <Timeline session={session} step={k} onStep={go} />
       <div className="controls main">
-        <button onClick={() => go(0)} disabled={k === 0}>Start</button>
         <button onClick={() => go(k - 1)} disabled={k === 0}>Back</button>
-        <button onClick={() => go(k + 1)} disabled={finished}>Step</button>
+        <button className="primary" onClick={() => go(k + 1)} disabled={finished}>Step</button>
         <button onClick={() => go(session.nextLine(k))} disabled={finished} title="Run until another source line">Next line</button>
         <button onClick={() => go(session.over(k))} disabled={finished} title="Run a call to its end without stopping inside">Step over</button>
         <button onClick={() => go(session.out(k))} disabled={finished} title="Run until the current call ends">Step out</button>
-        <button onClick={() => { if (finished) go(0); play(!playing); }}>{playing ? "Pause" : "Play"}</button>
-        <button onClick={() => go(end)} disabled={finished}>End</button>
+        <button onClick={() => { if (finished) go(0); play(!playing); }}>{playing ? "Pause" : finished ? "Replay" : "Play"}</button>
+        <span className="gap" />
+        <button className="quiet" onClick={() => go(0)} disabled={k === 0}>Start</button>
         <input type="range" min={0} max={end} value={k} aria-label="Machine step" onChange={(e) => go(Number(e.target.value))} />
+        <button className="quiet" onClick={() => go(end)} disabled={finished}>End</button>
         <span className="m">{k} / {end}</span>
       </div>
       <div className="cols vm">
@@ -130,11 +131,7 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
           {panel === "tree" && <Tree root={session.program.tree} onLine={setHover} />}
           {panel === "trace" && <Trace session={session} step={k} ops={ops} onStep={go} />}
         </section>
-        <section>
-          <h2>Stack</h2>
-          <Stack view={view} step={k} point={point} onPoint={setPoint} onStep={go} />
-        </section>
-        <aside>
+        <section className="status">
           <div className="now" aria-live="polite">
             {note && <p className="hot">{note}</p>}
             {next && <><h2>Next instruction</h2><p className="big"><Op i={next} /></p><p className="describe">{ops[next.op]!.text(next.args.map(argText))}</p></>}
@@ -148,6 +145,12 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
             <div className="events"><h3>Inside the last instruction, <Op i={previous} /></h3><ol>{state.events.map((e, i) => <li key={i}>{e}</li>)}</ol></div>
           )}
           <dl className="regs">{view.registers.map((r) => <div key={r.name} title={r.hint}><dt>{r.name}</dt><dd className="m">{r.value}</dd></div>)}</dl>
+        </section>
+        <section className="stackcard">
+          <h2>Stack</h2>
+          <Stack view={view} step={k} point={point} onPoint={setPoint} onStep={go} />
+        </section>
+        <aside>
           {visible.length > 0 && <><h3>{machine === "wim" ? "Answers" : "Output"}</h3><ul className="output m">{visible.map((o, i) => <li key={i}><button className="link" onClick={() => go(o.step + 1, "This instruction produced the output.")}>{o.text}</button></li>)}</ul></>}
           {view.trail && <><h3>Trail</h3><p className="mut">Variables to unbind if the search goes back.</p><div className="chips m">{view.trail.length ? view.trail.map((t, i) => (
             <button key={i} onMouseEnter={() => setPoint({ space: "heap", addr: t.addr })} onMouseLeave={() => setPoint(null)}>{t.addr} = {t.text}</button>)) : "empty"}</div></>}

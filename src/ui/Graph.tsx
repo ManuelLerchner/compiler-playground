@@ -109,7 +109,7 @@ export function Graph({ nodes, edges, label, active, selected, onSelect, onHover
                 <g key={n.id} className={cls} transform={`translate(${p.x - w / 2},${p.y - h / 2})`} onClick={pick}
                   {...(onSelect && { tabIndex: 0, role: "button", "aria-pressed": n.id === selected, "aria-label": `${n.title}: ${n.lines.map((l) => l.text).join(", ")}` })}
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick())}>
-                  <rect width={w} height={h} />
+                  <rect width={w} height={h} rx={6} />
                   <text x={PAD} y={PAD + 11} className="title">{n.title}</text>
                   {n.lines.map((l, k) => <text key={k} x={PAD} y={PAD + 11 + (k + 1) * LINE} className={l.tone}>{l.text}</text>)}
                 </g>
