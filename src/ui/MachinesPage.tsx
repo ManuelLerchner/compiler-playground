@@ -208,7 +208,8 @@ function Trace({ session, step, ops, onStep }: { session: Session; step: number;
       {Array.from({ length: to - from }, (_, n) => {
         const k = from + n;
         const i = session.program.code[session.pcs[k]!]!;
-        return <button key={k} data-now={k === step || undefined} style={{ paddingLeft: Math.min(session.depths[k]!, 12) * 8 }} onClick={() => onStep(k)}><i>{k}</i><Op i={i} /><span className="describe">{ops[i.op]!.text(i.args.map(argText))}</span></button>;
+        const text = ops[i.op]!.text(i.args.map(argText));
+        return <button key={k} title={text} data-now={k === step || undefined} style={{ paddingLeft: Math.min(session.depths[k]!, 12) * 8 }} onClick={() => onStep(k)}><i>{k}</i><Op i={i} /><span className="describe">{text}</span></button>;
       })}
       {to < session.length && <p className="mut">{session.length - to} later steps</p>}
     </div>

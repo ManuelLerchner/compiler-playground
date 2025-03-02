@@ -116,7 +116,7 @@ aside > .step { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .describe { color: var(--blue); }
 .code { position: relative; max-height: 420px; overflow: auto; border-block: 1px solid var(--line); margin-top: 8px; font-size: 14px; }
 .code button { display: flex; width: 100%; border: 0; border-radius: 0; min-height: 0; padding: 2px 6px 2px 0; text-align: left; font: inherit; white-space: nowrap; } .code [data-now] { background: var(--b1); }
-.code .label { color: var(--mut); padding: 4px 0 0 6px; } .trace .describe { margin-left: 14px; font-family: var(--sans); } .code p { margin: 6px; }
+.code .label { color: var(--mut); padding: 4px 0 0 6px; } .code .op { flex: none; } .trace .describe { flex: 1; overflow: hidden; text-overflow: ellipsis; margin-left: 14px; font-family: var(--sans); } .code p { margin: 6px; }
 .source .tabs { margin-top: 14px; }
 
 .timeline { position: relative; margin-block: 14px 8px; border-bottom: 1px solid var(--line); overflow: hidden; }
