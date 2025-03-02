@@ -90,6 +90,9 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
   const state = useMemo(() => session?.at(k), [session, k]);
   const view = useMemo(() => state?.view(), [state]);
 
+  // there from the start, so that it does not push the page around; only MiniC can do without, and it never frees
+  const usesHeap = useMemo(() => machine !== "minic" || !!session?.at(end).view().heap.length, [machine, session]);
+
   const { ops } = MACHINES[machine];
   const info = MACHINE_INFO[machine];
   if (!session || !state || !view) {
@@ -151,10 +154,10 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
           <Stack view={view} step={k} point={point} onPoint={setPoint} onStep={go} />
         </section>
         <aside>
+          {usesHeap && <Heap machine={machine} heap={view.heap} step={k} point={point} onPoint={setPoint} onStep={go} />}
           {visible.length > 0 && <><h3>{machine === "wim" ? "Answers" : "Output"}</h3><ul className="output m">{visible.map((o, i) => <li key={i}><button className="link" onClick={() => go(o.step + 1, "This instruction produced the output.")}>{o.text}</button></li>)}</ul></>}
           {view.trail && <><h3>Trail</h3><p className="mut">Variables to unbind if the search goes back.</p><div className="chips m">{view.trail.length ? view.trail.map((t, i) => (
             <button key={i} onMouseEnter={() => setPoint({ space: "heap", addr: t.addr })} onMouseLeave={() => setPoint(null)}>{t.addr} = {t.text}</button>)) : "empty"}</div></>}
-          <Heap machine={machine} heap={view.heap} step={k} point={point} onPoint={setPoint} onStep={go} />
           <details className="about"><summary>How the {info.title} works</summary><p>{info.summary}</p><dl className="explain">{info.points.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
             <dl className="explain">{view.registers.map((r) => <div key={r.name}><dt className="m">{r.name}</dt><dd>{r.hint}</dd></div>)}</dl></details>
         </aside>
@@ -217,7 +220,12 @@ function Stack({ view, step, point, onPoint, onStep }: { view: View; step: numbe
   const box = useRef<HTMLDivElement>(null);
   const size = view.segments.reduce((n, s) => n + s.cells.length, 0);
   useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    const el = box.current;
+    const top = el?.querySelector<HTMLElement>(".frame:last-of-type > :last-child");
+    if (!el || !top) return;
+    const y = top.offsetTop + top.offsetHeight;
+    // move only when the top leaves the view, and then leave room for the next pushes
+    if (y > el.scrollTop + el.clientHeight - 8 || y < el.scrollTop + 60) el.scrollTop = y - el.clientHeight + 130;
   }, [size]);
   const reg = new Map<number, string[]>();
   for (const name of ["SP", "FP", "BP"]) {
@@ -265,13 +273,12 @@ function Heap({ machine, heap, step, point, onPoint, onStep }: { machine: Machin
   const [garbage, setGarbage] = useState(machine === "minic");
   const shown = heap.filter((h) => garbage || !h.garbage);
   const hidden = heap.length - shown.length;
-  if (!heap.length) return null;
   return (
     <div className="heap">
       <div className="heaphead">
         <h2>Heap</h2>
         <div className="tabs small" role="tablist" aria-label="Heap view">{(["graph", "list"] as const).map((m) => <button key={m} role="tab" aria-selected={m === mode} onClick={() => setMode(m)}>{m === "graph" ? "Links" : "List"}</button>)}</div>
-        <label className="check"><input type="checkbox" checked={garbage} onChange={(e) => setGarbage(e.target.checked)} /> Show unreachable{hidden ? ` (${hidden})` : ""}</label>
+        <label className="check" title={`${hidden} hidden`}><input type="checkbox" checked={garbage} onChange={(e) => setGarbage(e.target.checked)} /> Show unreachable</label>
       </div>
       {mode === "graph" && shown.length > GRAPH_LIMIT && <p>Too many objects to draw ({shown.length}), so here is the list.</p>}
       {mode === "graph" && shown.length <= GRAPH_LIMIT ? (shown.length ? <HeapGraph heap={shown} step={step} point={point} onStep={onStep} /> : <p className="mut">Nothing reachable at the moment.</p>) : (
@@ -302,7 +309,7 @@ function HeapGraph({ heap, step, point, onStep }: { heap: HeapView[]; step: numb
   });
   const edges = heap.flatMap((h) => h.fields.flatMap((f, i): GraphEdge[] =>
     f.target !== undefined && ids.has(f.target) ? [{ id: `${h.addr}.${i}`, from: String(h.addr), to: String(f.target), label: f.name, tone: f.at === step - 1 ? "new" : undefined }] : []));
-  return <Graph nodes={nodes} edges={edges} label="Heap objects" selected={point?.space === "heap" ? String(point.addr) : null}
+  return <Graph nodes={nodes} edges={edges} label="Heap objects" steady selected={point?.space === "heap" ? String(point.addr) : null}
     onSelect={(id) => { const h = heap.find((x) => String(x.addr) === id); if (h) onStep(h.at, `The next instruction writes object ${h.addr}.`); }} />;
 }
 

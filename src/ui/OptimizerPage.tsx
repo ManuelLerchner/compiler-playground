@@ -135,7 +135,6 @@ function PipelineEditor({ value, onChange }: { value: string[]; onChange(v: stri
   };
   return (
     <div className="pipeline">
-      <span className="lead">Pipeline</span>
       {value.map((id, i) => (
         <span className="chip" key={i} title={TEXTS[id]!.what}>
           <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${id} left`}>‹</button>

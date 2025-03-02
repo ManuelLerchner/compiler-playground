@@ -21,19 +21,21 @@ type Props = {
   onSelect?(id: string | null): void;
   onHoverEdge?(id: string | null): void;
   direction?: "TB" | "LR";
+  /** Keeps the scale while the graph grows, for graphs that change with every step. */
+  steady?: boolean;
 };
 
 const PAD = 9;
 
-export function Graph({ nodes, edges, label, active, selected, onSelect, onHoverEdge, direction = "TB" }: Props) {
-  const sized = useMemo(() => nodes.map((n) => {
+export function Graph({ nodes: wanted, edges: wantedEdges, label, active, selected, onSelect, onHoverEdge, direction = "TB", steady }: Props) {
+  const boxes = useMemo(() => wanted.map((n) => {
     const chars = Math.max(n.title.length * 1.02, n.reserve?.chars ?? 0, ...n.lines.map((l) => l.text.length));
     const lines = Math.max(n.reserve?.lines ?? 0, n.lines.length);
     return { id: n.id, w: Math.ceil(chars * CHAR + 2 * PAD), h: Math.ceil((lines + 1) * LINE + 2 * PAD - 4) };
-  }), [nodes]);
-  const key = JSON.stringify([sized, edges.map((e) => [e.id, e.from, e.to, e.label]), direction]);
+  }), [wanted]);
+  const key = JSON.stringify([boxes, wantedEdges.map((e) => [e.id, e.from, e.to, e.label]), direction]);
 
-  const [placed, setPlaced] = useState<{ key: string; layout: Layout } | null>(null);
+  const [placed, setPlaced] = useState<{ key: string; layout: Layout; nodes: GraphNode[]; edges: GraphEdge[]; sized: typeof boxes } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(600);
@@ -41,8 +43,8 @@ export function Graph({ nodes, edges, label, active, selected, onSelect, onHover
 
   useEffect(() => {
     let current = true;
-    layout(sized, edges, direction).then(
-      (l) => current && (setPlaced({ key, layout: l }), setFailed(null)),
+    layout(boxes, wantedEdges, direction).then(
+      (l) => current && (setPlaced({ key, layout: l, nodes: wanted, edges: wantedEdges, sized: boxes }), setFailed(null)),
       (e: unknown) => current && setFailed(String(e)),
     );
     return () => void (current = false);
@@ -55,9 +57,11 @@ export function Graph({ nodes, edges, label, active, selected, onSelect, onHover
     return () => o.disconnect();
   }, []);
 
+  // until the new layout arrives the previous graph stays, so stepping does not flicker
+  const { nodes, edges, sized } = placed && placed.key !== key ? placed : { nodes: wanted, edges: wantedEdges, sized: boxes };
   const L = placed?.layout;
   // shrinking below this makes the text unreadable, so wide graphs scroll instead
-  const scale = L ? Math.min(1.15, Math.max(0.72, (width - 4) / (L.width + 8))) * zoom : 1;
+  const scale = L ? steady ? 0.9 * zoom : Math.min(1.15, Math.max(0.72, (width - 4) / (L.width + 8))) * zoom : 1;
   const focus = active ?? selected;
   useEffect(() => {
     const p = focus ? L?.nodes.get(focus) : undefined;
@@ -68,6 +72,13 @@ export function Graph({ nodes, edges, label, active, selected, onSelect, onHover
     const seen = x > el.scrollLeft + 60 && x < el.scrollLeft + el.clientWidth - 60 && y > el.scrollTop + 40 && y < el.scrollTop + el.clientHeight - 40;
     if (!seen) el.scrollTo({ left: x - el.clientWidth / 2, top: y - el.clientHeight / 2, behavior: "auto" });
   }, [focus, L, scale]);
+
+  // a wide graph opens at its first node, not at an empty corner
+  const first = nodes[0] && L?.nodes.get(nodes[0].id);
+  const start = first && nodes[0]!.id;
+  useEffect(() => {
+    if (first && !focus && box.current) box.current.scrollLeft = first.x * scale - box.current.clientWidth / 2;
+  }, [steady ? start : first]);
 
   const ready = L && nodes.every((n) => L.nodes.has(n.id));
   return (
