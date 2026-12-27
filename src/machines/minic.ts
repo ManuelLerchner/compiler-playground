@@ -8,22 +8,22 @@ import {
 
 export const MINIC_OPS: Record<string, OpInfo> = {
   ...ARITHMETIC_INFO,
-  LOADC: { kind: "stack", text: ([c]) => `Pushes the constant ${c}` },
-  LOADRC: { kind: "stack", text: ([c]) => `Pushes the address FP ${Number(c) < 0 ? "-" : "+"} ${Math.abs(Number(c))}` },
+  LOADC: { kind: "stack", args: ["c"], text: ([c]) => `Pushes the constant ${c}` },
+  LOADRC: { kind: "stack", args: ["c"], text: ([c]) => `Pushes the address FP ${c!.startsWith("-") ? `- ${c!.slice(1)}` : `+ ${c}`}` },
   LOAD: { kind: "memory", text: () => "Replaces the address on top of the stack by the value stored there" },
   STORE: { kind: "memory", text: () => "Stores the second cell at the address on top, then pops the address. The value stays" },
   POP: { kind: "stack", text: () => "Drops the topmost cell" },
   PRINT: { kind: "control", text: () => "Prints the topmost cell and leaves it there" },
   NEW: { kind: "memory", text: () => "Reserves as many heap cells as the top of the stack says and leaves their address, or 0 if stack and heap would collide" },
-  MARK: { kind: "control", text: () => "Saves EP and FP, the first two organisational cells of a new frame" },
-  CALL: { kind: "control", text: () => "Swaps the function address on top with the PC and points FP at that cell, which now holds the return address" },
-  RETURN: { kind: "control", text: () => "Restores PC, EP and FP from the organisational cells and drops the frame. The return value is on top" },
-  HALT: { kind: "control", text: () => "Stops the machine" },
-  JUMP: { kind: "control", text: ([l]) => `Continues at ${l}` },
-  JUMPZ: { kind: "control", text: ([l]) => `Pops the topmost cell and continues at ${l} if it was 0` },
-  ALLOC: { kind: "stack", text: ([n]) => `Reserves ${n} cell${n === "1" ? "" : "s"} on the stack` },
-  ENTER: { kind: "control", text: ([n]) => `Sets EP to SP + ${n}, the highest cell this call can reach, and checks it against the heap` },
-  SLIDE: { kind: "stack", text: ([n]) => `Moves the topmost cell down by ${n}, over the remaining arguments` },
+  MARK: { kind: "control", text: () => "Saves EP and FP, the first two organisational cells of a new frame", elsewhere: "MaMa saves GP, FP and the return address. WiM reserves six cells." },
+  CALL: { kind: "control", text: () => "Swaps the function address on top with the PC and points FP at that cell, which now holds the return address", elsewhere: "WiM names the predicate in the instruction. MaMa uses APPLY." },
+  RETURN: { kind: "control", text: () => "Restores PC, EP and FP from the organisational cells and drops the frame. The return value is on top", elsewhere: "On MaMa it can also apply the result to leftover arguments." },
+  HALT: { kind: "control", text: () => "Stops the machine", elsewhere: "WiM reports a solution and searches on." },
+  JUMP: { kind: "control", args: ["label"], text: ([l]) => `Continues at ${l}` },
+  JUMPZ: { kind: "control", args: ["label"], text: ([l]) => `Pops the topmost cell and continues at ${l} if it was 0` },
+  ALLOC: { kind: "stack", args: ["n"], text: ([n]) => `Reserves ${n} cell${n === "1" ? "" : "s"} on the stack`, elsewhere: "MaMa creates empty closures in the heap." },
+  ENTER: { kind: "control", args: ["n"], text: ([n]) => `Sets EP to SP + ${n}, the highest cell this call can reach, and checks it against the heap` },
+  SLIDE: { kind: "stack", args: ["n"], text: ([n]) => `Moves the topmost cell down by ${n}, over the remaining arguments` },
 };
 
 type Fn = {

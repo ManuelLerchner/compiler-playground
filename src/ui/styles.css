@@ -29,8 +29,12 @@ button.primary { background: var(--main); color: var(--on); border-color: var(--
 button.quiet { background: none; border-color: transparent; color: var(--main); }
 :is(button, a, select, input, summary, [tabindex]):focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: default; }
-nav, .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+nav, .tabs { display: flex; flex-wrap: wrap; gap: 6px; } nav { column-gap: 12px; align-items: center; }
 nav a[aria-current], .tabs [aria-selected="true"] { background: var(--mainbg); color: var(--main); border-color: var(--main); }
+[data-language="C"] { --lang: var(--blue); } [data-language="OCaml"] { --lang: var(--change); } [data-language="Prolog"] { --lang: var(--front); }
+nav div { display: flex; gap: 4px; align-items: center; padding: 3px 4px 3px 12px; border-radius: 10px; background: color-mix(in srgb, var(--lang) 14%, var(--card)); }
+nav span { font-size: 14px; font-weight: 700; color: var(--lang); margin-right: 6px; } nav div a { min-height: 34px; border-color: transparent; } nav div a:hover { background: var(--card); border-color: var(--lang); }
+nav div a[aria-current] { background: var(--lang); border-color: var(--lang); color: var(--on); }
 .theme { margin-left: auto; font-size: 14px; } .theme select, .tabs.small button { min-height: 34px; padding: 4px 10px; font-size: 14px; }
 label select { margin-left: 8px; max-width: 100%; }
 .check { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
@@ -42,7 +46,6 @@ summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
 
 .bar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-block: 24px 20px; }
 .bar p { margin: 0; flex: 1 1 320px; max-width: 80ch; } .bar label { font-weight: 600; }
-.machines > .tabs { margin-top: 24px; } .machines > .tabs button { text-align: left; min-width: 116px; }
 .pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; font: 600 14px var(--mono); }
 .chip button { border: 0; min-height: 32px; padding: 0 8px; font-size: 16px; } .pipeline select { min-height: 34px; padding: 4px 8px; font-size: 14px; max-width: 220px; }
@@ -56,6 +59,14 @@ summary { cursor: pointer; font-weight: 600; padding-block: 6px; }
 .strip button[aria-selected="true"] { background: var(--kind); border-color: var(--kind); color: var(--on); } .strip button[aria-selected="true"] small { color: inherit; }
 .phase { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; margin-block: 28px 20px; } .phase > div:first-child { flex: 1 1 420px; }
 .phase h2 { font-size: 24px; line-height: 1.2; margin-bottom: 6px; } .phase p { margin: 0; max-width: 75ch; } .phasenav { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.overview { max-width: 1000px; margin: 32px auto 56px; } .overview > h2 { font-size: 22px; margin-top: 40px; } .overview > :is(p, ul) { max-width: 72ch; } .overview .lead { font-size: 20px; }
+.overview ul { padding-left: 20px; } .overview li { margin-bottom: 6px; } .overview :is(p, li) a, .reference a { color: var(--main); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 24px; }
+.cards a { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--lang); border-radius: 12px; padding: 16px 18px; text-decoration: none; } .cards a:hover { border-color: var(--lang); background: var(--soft); }
+.cards h2 { font-size: 20px; margin: 2px 0 6px; } .cards small { color: var(--lang); font-weight: 700; opacity: 1; } .cards p { margin: 0; font-size: 15px; }
+.scroll { overflow-x: auto; margin-block: 16px; } .overview table { border-collapse: collapse; min-width: 620px; width: 100%; table-layout: fixed; } .overview :is(td, th) { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); }
+.reference { margin-top: 14px; max-height: 640px; overflow: auto; scrollbar-gutter: stable; } .reference > :last-child { margin-top: 16px; } .ops { gap: 8px; font-size: 14px; } .ops > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 10px; } .ops small { color: var(--mut); opacity: 1; }
 
 .cols > aside > :first-child { margin-top: 0; }
 .cols { display: grid; gap: 20px; align-items: start; margin-block: 20px 40px; }

@@ -2,7 +2,7 @@ import type { MachineId } from ".";
 
 export type MachinePreset = { id: string; title: string; about: string; source: string; lazy?: boolean };
 
-export const MACHINE_INFO: Record<MachineId, { title: string; language: string; summary: string; points: [string, string][] }> = {
+export const MACHINE_INFO: Record<MachineId, { title: string; language: string; summary: string; points: [string, string][]; /** Chapter of Wilhelm and Seidl that describes the machine. */ chapter: string }> = {
   minic: {
     title: "CMa", language: "MiniC",
     summary: "A stack machine for C. Every call puts a frame on the stack, malloc takes cells from the other end of memory.",
@@ -11,6 +11,7 @@ export const MACHINE_INFO: Record<MachineId, { title: string; language: string; 
       ["Call", "The caller pushes the arguments, MARK saves the registers and CALL jumps. RETURN drops the frame and leaves the result in the place of the first argument."],
       ["Memory", "Stack and heap share cells 0 to 9999 and grow towards each other. ENTER checks that they cannot meet."],
     ],
+    chapter: "https://doi.org/10.1007/978-3-642-14909-2_2",
   },
   mama: {
     title: "MaMa", language: "MiniOCaml",
@@ -20,6 +21,7 @@ export const MACHINE_INFO: Record<MachineId, { title: string; language: string; 
       ["Application", "MARK opens a frame, the arguments go on it, APPLY enters the function. TARG notices missing arguments and returns a function waiting for the rest."],
       ["Call-by-name", "Arguments are passed as closures. EVAL computes one when its value is needed, and UPDATE overwrites it with the result. true and false are the numbers 1 and 0."],
     ],
+    chapter: "https://doi.org/10.1007/978-3-642-14909-2_3",
   },
   wim: {
     title: "WiM", language: "MiniProlog",
@@ -29,6 +31,7 @@ export const MACHINE_INFO: Record<MachineId, { title: string; language: string; 
       ["Choice points", "A predicate with several clauses remembers how the heap and the trail looked. BP points at the newest such frame, and it stays on the stack after success."],
       ["Failure", "The machine returns to BP, resets the variables listed in the trail and tries the next clause. After each solution it fails on purpose to find the next."],
     ],
+    chapter: "https://doi.org/10.1007/978-3-642-14909-2_4",
   },
 };
 

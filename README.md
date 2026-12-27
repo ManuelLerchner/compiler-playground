@@ -1,10 +1,12 @@
 # Compiler playground
 
-Two workbenches that show what happens between source code and result. Everything runs in the browser.
+Workbenches that show what happens between source code and result. Everything runs in the browser.
 
 **Optimizer** takes a small C program through syntax tree, control-flow graph, data-flow analyses and transformations, and prints the optimized graph as C again. Each analysis can be stepped, with the abstract state inside the graph nodes. The pipeline can be rearranged.
 
-**Virtual machines** compiles and runs MiniC (CMa), MiniOCaml (MaMa) and MiniProlog (WiM). It steps forwards and backwards, labels every stack cell, draws the heap as linked objects, and shows calls and backtracking on a timeline.
+**CMa**, **MaMa** and **WiM** are virtual machines. The playground compiles and runs MiniC, MiniOCaml and MiniProlog on them. It steps forwards and backwards, labels every stack cell, draws the heap as linked objects, and shows calls and backtracking on a timeline.
+
+The overview page explains what the machines have in common and links the lectures, textbooks and papers behind them.
 
 It reimplements [program-optimization](https://github.com/ManuelLerchner/program-optimization) and [virtual-machines](https://github.com/ManuelLerchner/virtual-machines) in TypeScript.
 

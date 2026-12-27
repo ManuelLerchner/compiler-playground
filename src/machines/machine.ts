@@ -106,7 +106,14 @@ export type Compiled = {
   result(m: Machine): { title: string; value: string; detail?: string };
 };
 
-export type OpInfo = { text: (a: string[]) => string; kind: "stack" | "memory" | "arith" | "control" | "unify" };
+export type OpInfo = {
+  text: (a: string[]) => string;
+  kind: "stack" | "memory" | "arith" | "control" | "unify";
+  /** Placeholders for the arguments, one each. */
+  args?: string[];
+  /** How the instruction of the same name differs on the other machines. */
+  elsewhere?: string;
+};
 
 export const argText = (a: Instr["args"][number]): string => (a instanceof Label ? a.name : String(a));
 
