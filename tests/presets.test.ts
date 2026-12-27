@@ -6,6 +6,7 @@ import { ANALYSES, TRANSFORMS as TEXTS } from "../src/optimizer/explain";
 import { runPipeline } from "../src/optimizer/pipeline";
 import { OPTIMIZER_PRESETS } from "../src/optimizer/presets";
 import { TRANSFORMS } from "../src/optimizer/transforms";
+import { pageAt, WORKBENCHES } from "../src/ui/pages";
 import { checkPipeline } from "./semantics";
 
 const RESULTS: Record<string, string> = {
@@ -25,7 +26,11 @@ describe("machine presets", () => {
     const s = new Session(MACHINES[machine].compile(p.source, { lazy: !!p.lazy }));
     expect(s.error).toBeUndefined();
     expect(s.result?.value).toBe(RESULTS[key]);
-    for (const i of s.program.code) expect(MACHINES[machine].ops[i.op], i.op).toBeDefined();
+    for (const i of s.program.code) {
+      const info = MACHINES[machine].ops[i.op];
+      expect(info, i.op).toBeDefined();
+      expect(info!.args?.length ?? 0, i.op).toBe(i.args.length);
+    }
     for (let k = 0; k <= s.length; k++) {
       const { segments } = s.at(k).view();
       for (const c of segments.flatMap((x) => x.cells)) {
@@ -33,6 +38,16 @@ describe("machine presets", () => {
       }
     }
   });
+});
+
+test.each(Object.entries(MACHINES))("%s describes its instructions without concrete arguments", (_, { ops }) => {
+  for (const [op, o] of Object.entries(ops)) expect(o.text(o.args ?? []), op).not.toMatch(/undefined|NaN/);
+});
+
+test("paths lead to their page", () => {
+  for (const p of WORKBENCHES) expect(pageAt(`${p.path}/`)).toBe(p);
+  expect(pageAt("/machines")?.machine).toBe("minic");
+  expect(pageAt("/")).toBeUndefined();
 });
 
 describe("optimizer presets", () => {

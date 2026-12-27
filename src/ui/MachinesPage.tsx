@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SourceError } from "../lexer";
 import { MACHINES, type MachineId } from "../machines";
-import { argText, Label, type CellView, type HeapView, type Instr, type View } from "../machines/machine";
+import { argText, Label, type CellView, type HeapView, type Instr, type OpInfo, type View } from "../machines/machine";
 import { MACHINE_INFO, MACHINE_PRESETS } from "../machines/presets";
 import { Session, type CallRecord } from "../machines/session";
 import { Editor, type Language } from "./Editor";
@@ -10,46 +10,38 @@ import { useArrows, useDebounced, usePlayer } from "./hooks";
 import { Tree } from "./Tree";
 
 const LANGUAGE: Record<MachineId, Language> = { minic: "c", mama: "ml", wim: "prolog" };
-const IDS = Object.keys(MACHINE_INFO) as MachineId[];
 type Point = { space: "stack" | "heap"; addr: number } | null;
 
-export function MachinesPage() {
-  const [machine, setMachine] = useState<MachineId>("minic");
-  const [presetId, setPresetId] = useState(MACHINE_PRESETS.minic[0]!.id);
-  const preset = MACHINE_PRESETS[machine].find((p) => p.id === presetId)!;
-  const [program, setProgram] = useState({ machine, source: preset.source, lazy: false });
-  const settled = useDebounced(program);
-  // a different machine must not run the old text for even a moment
-  const input = settled.machine === machine ? settled : program;
+export function MachinesPage({ machine }: { machine: MachineId }) {
+  const presets = MACHINE_PRESETS[machine];
+  const [preset, setPreset] = useState(presets[0]!);
+  const [program, setProgram] = useState({ source: preset.source, lazy: !!preset.lazy });
+  const input = useDebounced(program);
 
   const { session, error } = useMemo((): { session: Session | null; error: Error | null } => {
     try {
-      return { session: new Session(MACHINES[input.machine].compile(input.source, { lazy: input.lazy })), error: null };
+      return { session: new Session(MACHINES[machine].compile(input.source, { lazy: input.lazy })), error: null };
     } catch (e) {
       return { session: null, error: e as Error };
     }
-  }, [input]);
+  }, [machine, input]);
 
-  const choose = (m: MachineId, id: string) => {
-    const p = MACHINE_PRESETS[m].find((x) => x.id === id)!;
-    setMachine(m);
-    setPresetId(id);
-    setProgram({ machine: m, source: p.source, lazy: !!p.lazy });
+  const choose = (id: string) => {
+    const p = presets.find((x) => x.id === id)!;
+    setPreset(p);
+    setProgram({ source: p.source, lazy: !!p.lazy });
   };
-  const last = useRef<{ machine: MachineId; session: Session } | null>(null);
-  if (session) last.current = { machine, session };
-  const shown = session ?? (last.current?.machine === machine ? last.current.session : null);
+  // while the text is broken, the last valid run stays on screen
+  const last = useRef(session);
+  if (session) last.current = session;
   const changed = program.source !== preset.source || program.lazy !== !!preset.lazy;
 
   return (
     <div className="machines">
-      <div className="tabs" role="tablist" aria-label="Machine">
-        {IDS.map((m) => <button key={m} role="tab" aria-selected={m === machine} onClick={() => choose(m, MACHINE_PRESETS[m][0]!.id)}>{MACHINE_INFO[m].title}<small>{MACHINE_INFO[m].language}</small></button>)}
-      </div>
       <div className="bar">
         <label>Example
-          <select value={presetId} onChange={(e) => choose(machine, e.target.value)}>
-            {MACHINE_PRESETS[machine].map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          <select value={preset.id} onChange={(e) => choose(e.target.value)}>
+            {presets.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         </label>
         <p>{preset.about}</p>
@@ -60,10 +52,10 @@ export function MachinesPage() {
             </select>
           </label>
         )}
-        {changed && <button onClick={() => choose(machine, presetId)}>Reset example</button>}
+        {changed && <button onClick={() => choose(preset.id)}>Reset example</button>}
       </div>
       {error && <p className="error" role="alert">{error instanceof SourceError && error.line ? `Line ${error.line}: ` : ""}{error.message}</p>}
-      <Debugger key={`${machine}-${presetId}`} machine={machine} session={shown} source={program.source}
+      <Debugger key={preset.id} machine={machine} session={session ?? last.current} source={program.source}
         errorLine={error instanceof SourceError ? error.line : 0} onSource={(source) => setProgram({ ...program, source })} />
     </div>
   );
@@ -74,7 +66,7 @@ type DebuggerProps = { machine: MachineId; session: Session | null; source: stri
 function Debugger({ machine, session, source, errorLine, onSource }: DebuggerProps) {
   const [step, setStep] = useState(0);
   const [note, setNote] = useState("");
-  const [panel, setPanel] = useState<"code" | "tree" | "trace">("code");
+  const [panel, setPanel] = useState<"code" | "tree" | "trace" | "machine">("code");
   const [hover, setHover] = useState(0);
   const [point, setPoint] = useState<Point>(null);
   useEffect(() => setStep(0), [session]);
@@ -125,7 +117,7 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
           <h2>Source</h2>
           <Editor value={source} language={LANGUAGE[machine]} label={`${info.language} source`} onChange={onSource} active={[hover || next?.line || 0]} error={errorLine} />
           <div className="tabs small" role="tablist" aria-label="Program view">
-            {(["code", "tree", "trace"] as const).map((p) => <button key={p} role="tab" aria-selected={p === panel} onClick={() => { setPanel(p); setHover(0); }}>{{ code: "Instructions", tree: "Syntax tree", trace: "Trace" }[p]}</button>)}
+            {(["code", "tree", "trace", "machine"] as const).map((p) => <button key={p} role="tab" aria-selected={p === panel} onClick={() => { setPanel(p); setHover(0); }}>{{ code: "Instructions", tree: "Syntax tree", trace: "Trace", machine: "Machine" }[p]}</button>)}
           </div>
           {panel === "code" && <CodeList session={session} pc={state.halted ? -1 : state.pc} onLine={setHover} onRun={(pc) => {
             const hit = session.pcs.findIndex((p, i) => i > k && p === pc);
@@ -133,6 +125,7 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
           }} />}
           {panel === "tree" && <Tree root={session.program.tree} onLine={setHover} />}
           {panel === "trace" && <Trace session={session} step={k} ops={ops} onStep={go} />}
+          {panel === "machine" && <Reference info={info} registers={view.registers} ops={ops} />}
         </section>
         <section className="status">
           <div className="now" aria-live="polite">
@@ -158,8 +151,6 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
           {visible.length > 0 && <><h3>{machine === "wim" ? "Answers" : "Output"}</h3><ul className="output m">{visible.map((o, i) => <li key={i}><button className="link" onClick={() => go(o.step + 1, "This instruction produced the output.")}>{o.text}</button></li>)}</ul></>}
           {view.trail && <><h3>Trail</h3><p className="mut">Variables to unbind if the search goes back.</p><div className="chips m">{view.trail.length ? view.trail.map((t, i) => (
             <button key={i} onMouseEnter={() => setPoint({ space: "heap", addr: t.addr })} onMouseLeave={() => setPoint(null)}>{t.addr} = {t.text}</button>)) : "empty"}</div></>}
-          <details className="about"><summary>How the {info.title} works</summary><p>{info.summary}</p><dl className="explain">{info.points.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-            <dl className="explain">{view.registers.map((r) => <div key={r.name}><dt className="m">{r.name}</dt><dd>{r.hint}</dd></div>)}</dl></details>
         </aside>
       </div>
     </>
@@ -167,7 +158,7 @@ function Debugger({ machine, session, source, errorLine, onSource }: DebuggerPro
 }
 
 /** Instruction in the colours of the original debugger: operations yellow or cyan, arguments green. */
-function Op({ i }: { i: Instr }) {
+function Op({ i }: { i: Pick<Instr, "op" | "args"> }) {
   return <span className="m op"><b className={i.args.length ? "with" : "bare"}>{i.op}</b>{i.args.map((a, n) => <span key={n} className={a instanceof Label ? "lbl" : "arg"}> {argText(a)}</span>)}</span>;
 }
 
@@ -193,6 +184,32 @@ function CodeList({ session, pc, onLine, onRun }: { session: Session; pc: number
           <button data-now={n === pc || undefined} title="Run to this instruction" onMouseEnter={() => onLine(i.line)} onClick={() => onRun(n)}><i>{n}</i><Op i={i} /></button>
         </div>
       ))}
+    </div>
+  );
+}
+
+const KINDS: Record<OpInfo["kind"], string> = {
+  stack: "Moving values", memory: "Memory", arith: "Arithmetic", unify: "Unification", control: "Control",
+};
+
+/** What the machine consists of and every instruction it knows. */
+function Reference({ info, registers, ops }: { info: (typeof MACHINE_INFO)[MachineId]; registers: View["registers"]; ops: Record<string, OpInfo> }) {
+  const groups = Map.groupBy(Object.entries(ops), ([, o]) => o.kind);
+  return (
+    <div className="reference">
+      <p>{info.summary}</p>
+      <dl className="explain">{info.points.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      <h3>Registers</h3>
+      <dl className="ops">{registers.map((r) => <div key={r.name}><dt className="m">{r.name}</dt><dd>{r.hint}</dd></div>)}</dl>
+      {(Object.keys(KINDS) as OpInfo["kind"][]).filter((k) => groups.has(k)).map((k) => (
+        <section key={k}>
+          <h3>{KINDS[k]}</h3>
+          <dl className="ops">{groups.get(k)!.map(([op, o]) => (
+            <div key={op}><dt><Op i={{ op, args: o.args ?? [] }} /></dt><dd>{o.text(o.args ?? [])}.{o.elsewhere && <small>{o.elsewhere}</small>}</dd></div>
+          ))}</dl>
+        </section>
+      ))}
+      <p>The full story is in <a href={info.chapter}>the chapter on this machine</a> by Wilhelm and Seidl.</p>
     </div>
   );
 }
